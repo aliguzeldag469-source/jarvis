@@ -37,7 +37,8 @@ jobs:
         working-directory: windows-helper
         run: |
           New-Item -ItemType Directory -Force -Path build, dist | Out-Null
-          python -m PyInstaller --noconfirm --clean --onefile --console --name Jarvis_PC --distpath dist --workpath build --specpath build --add-data "Jarvis.html:." --collect-all flask --collect-all qrcode --collect-all PIL --collect-all pyautogui --collect-all pyperclip Jarvis_PC.py
+          $html = (Resolve-Path "Jarvis.html").Path
+          python -m PyInstaller --noconfirm --clean --onefile --console --name Jarvis_PC --distpath dist --workpath build --specpath . --add-data "$html;." --collect-all flask --collect-all qrcode --collect-all PIL --collect-all pyautogui --collect-all pyperclip Jarvis_PC.py
           if (-not (Test-Path "dist/Jarvis_PC.exe")) { throw "Jarvis_PC.exe was not created." }
           $hash = (Get-FileHash "dist/Jarvis_PC.exe" -Algorithm SHA256).Hash
           "SHA256  $hash  Jarvis_PC.exe" | Set-Content -Encoding ascii "dist/SHA256.txt"
