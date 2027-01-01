@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050b11">
+  <title>JARVIS — Yerel HTML</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050b11; --panel: rgba(7,19,29,.9); --line: rgba(89,207,232,.3);
+      --cyan: #55e5ff; --cyan-soft: #a4f3ff; --muted: #8ca8b8; --text: #e3f3fa;
+      --amber: #f8c66b; --red: #ff8794;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-width: 0; min-height: 100%; margin: 0; }
+    body { min-height: 100svh; overflow: hidden; color: var(--text); background: radial-gradient(ellipse at 50% 42%, rgba(9,64,84,.18), transparent 45%), repeating-linear-gradient(0deg, rgba(76,180,209,.035) 0 1px, transparent 1px 4px), var(--bg); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .app { width: 100%; max-width: 900px; height: 100svh; min-height: 0; margin: 0 auto; padding: max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 8px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .wordmark { color: var(--cyan); font: 900 17px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing: .25em; text-shadow: 0 0 18px rgba(85,229,255,.55); }
+    .local { display: inline-flex; align-items: center; gap: 6px; color: #98b2c1; font: 600 10px/1 ui-monospace,monospace; letter-spacing: .13em; text-transform: uppercase; white-space: nowrap; }
+    .local::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #86df9b; box-shadow: 0 0 10px #86df9b; }
+    .badges { display: flex; align-items: center; gap: 9px; }
+    .ai-badge { border: 1px solid rgba(248,198,107,.7); border-radius: 6px; padding: 6px 8px; color: var(--amber); background: rgba(45,31,10,.3); font: 700 10px/1 ui-monospace,monospace; letter-spacing: .07em; white-space: nowrap; cursor: pointer; }
+    .ai-badge.connected { border-color: rgba(134,223,155,.65); color: #a5edb3; background: rgba(10,39,24,.35); }
+    .clock { min-width: 56px; text-align: right; color: #d9edf6; font: 500 16px/1 ui-monospace,monospace; }
+    .notice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; color: var(--muted); font-size: 12px; text-align: center; }
+    .notice strong { color: var(--amber); font-weight: 700; }
+    .main { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(7px,1.7vh,16px); padding: 2px 0; text-align: center; }
+    .orb { position: relative; flex: 0 0 auto; width: clamp(190px,min(64vw,34svh),320px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; filter: drop-shadow(0 0 22px rgba(69,220,255,.14)); }
+    button.orb { appearance: none; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    .orb:focus-visible { outline: 2px solid var(--cyan); outline-offset: 5px; }
+    .orb.listening { filter: drop-shadow(0 0 32px rgba(69,220,255,.52)); }
+    .orb.listening .core { animation-duration: .72s; }
+    .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(84,220,247,.42); }
+    .ring.outer { inset: 2%; border-style: dashed; border-width: 2px; animation: spin 36s linear infinite; }
+    .ring.mid { inset: 11%; border-width: 3px; border-left-color: transparent; border-right-color: rgba(85,229,255,.8); animation: spin 18s linear infinite reverse; }
+    .ring.inner { inset: 23%; border-style: dotted; border-width: 2px; animation: spin 24s linear infinite; }
+    .ring.arc { inset: 7%; border: 3px solid transparent; border-top-color: var(--cyan); border-bottom-color: rgba(85,229,255,.55); transform: rotate(28deg); filter: drop-shadow(0 0 8px var(--cyan)); }
+    .core { width: 21%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 32%,#e1fdff 0,#83f0ff 18%,#20b5d6 51%,#07374a 78%); border: 2px solid rgba(170,247,255,.95); box-shadow: 0 0 18px 5px rgba(60,220,255,.42),0 0 70px 16px rgba(48,188,225,.2),inset 0 0 12px rgba(255,255,255,.6); animation: pulse 3.2s ease-in-out infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { transform: scale(1.12); box-shadow: 0 0 24px 8px rgba(60,220,255,.54),0 0 82px 22px rgba(48,188,225,.24),inset 0 0 12px rgba(255,255,255,.75); } }
+    .state { color: var(--cyan-soft); font: 600 11px/1 ui-monospace,monospace; letter-spacing: .3em; }
+    .caption { margin: 0; color: #a9bfcb; font-size: 14px; }
+    .speech-toggle { min-height: 32px; padding: 4px 10px; border: 1px solid rgba(85,229,255,.45); border-radius: 999px; background: rgba(5,17,26,.8); color: var(--cyan-soft); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .speech-toggle:disabled { opacity: .65; cursor: default; }
+    .voice-settings { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px; }
+    .thinking-setting { display: inline-flex; align-items: center; gap: 6px; color: #a9bfcb; font-size: 11px; }
+    .thinking-setting select { min-height: 32px; padding: 4px 26px 4px 9px; border: 1px solid rgba(85,229,255,.35); border-radius: 999px; background: #081620; color: var(--cyan-soft); font-size: 12px; }
+    .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+    .suggestion { min-height: 38px; padding: 8px 14px; border: 1px solid rgba(103,201,222,.5); border-radius: 999px; background: rgba(5,17,26,.75); color: #e0eff6; cursor: pointer; }
+    .suggestion:hover,.suggestion:focus-visible { border-color: var(--cyan); outline: none; box-shadow: 0 0 0 3px rgba(85,229,255,.12); }
+    .chat { min-height: 0; max-height: min(27svh,200px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 2px; scroll-behavior: smooth; }
+    .message { align-self: flex-end; max-width: min(88%,640px); padding: 9px 12px; border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; background: rgba(13,37,51,.82); color: #d9eef7; font-size: 13px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .message.jarvis { align-self: flex-start; border-color: rgba(85,229,255,.24); border-radius: 14px 14px 14px 4px; background: rgba(6,22,31,.9); }
+    .message-label { display: block; margin-bottom: 3px; color: var(--cyan); font: 700 9px/1.2 ui-monospace,monospace; letter-spacing: .13em; text-transform: uppercase; }
+    .download-html { display: block; margin-top: 9px; min-height: 36px; padding: 7px 12px; border: 1px solid rgba(85,229,255,.55); border-radius: 9px; background: rgba(10,49,62,.8); color: var(--cyan-soft); font-weight: 700; cursor: pointer; }
+    .composer { display: grid; grid-template-columns: 42px minmax(0,1fr) 46px; gap: 8px; align-items: center; }
+    .round,.send { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: rgba(5,17,26,.85); color: #d7eff8; }
+    .round svg,.send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .input-wrap { min-width: 0; }
+    .input-wrap input { width: 100%; height: 44px; min-width: 0; padding: 0 15px; border: 1px solid rgba(103,201,222,.42); border-radius: 999px; outline: none; background: var(--panel); color: var(--text); font-size: 16px; }
+    .input-wrap input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(85,229,255,.11); }
+    .input-wrap input::placeholder { color: #738c9a; }
+    .send { width: 46px; height: 46px; border-color: rgba(85,229,255,.72); color: var(--cyan); box-shadow: 0 0 15px rgba(85,229,255,.12); cursor: pointer; }
+    .send:hover { background: rgba(14,48,60,.9); }
+    .footnote { margin: -2px 0 0; color: #718b99; font: 10px/1.4 ui-monospace,monospace; text-align: center; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    .setup-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; overflow: auto; padding: max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom)); background: rgba(2,7,12,.88); backdrop-filter: blur(9px); }
+    .setup-card { width: min(100%,500px); max-height: calc(100svh - 28px); overflow: auto; padding: clamp(18px,5vw,28px); border: 1px solid rgba(85,229,255,.48); border-radius: 20px; background: linear-gradient(160deg,rgba(11,32,44,.98),rgba(4,12,20,.99)); box-shadow: 0 18px 75px rgba(0,0,0,.55),0 0 32px rgba(85,229,255,.08); }
+    .setup-kicker { margin: 0 0 8px; color: var(--cyan); font: 700 10px/1.2 ui-monospace,monospace; letter-spacing: .18em; text-transform: uppercase; }
+    .setup-card h1 { margin: 0; color: #e8f8ff; font-size: clamp(21px,6vw,27px); line-height: 1.15; }
+    .setup-intro { margin: 10px 0 18px; color: #a9bfcb; font-size: 13px; line-height: 1.5; }
+    .field { display: grid; gap: 7px; margin: 13px 0; }
+    .field label { color: #cde4ed; font-size: 12px; font-weight: 700; }
+    .field select,.field input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid rgba(103,201,222,.36); border-radius: 10px; outline: none; background: #081620; color: var(--text); font-size: 15px; }
+    .field select:focus,.field input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(85,229,255,.1); }
+    .field input::placeholder { color: #6f8793; }
+    .field-hint { margin: -2px 0 0; color: #849daa; font-size: 11px; line-height: 1.4; }
+    .security-note { margin: 14px 0; padding: 11px 12px; border: 1px solid rgba(248,198,107,.27); border-radius: 11px; background: rgba(54,39,13,.23); color: #e2cb9d; font-size: 11px; line-height: 1.5; }
+    .setup-error { display: none; margin: 12px 0; padding: 10px 12px; border: 1px solid rgba(255,135,148,.42); border-radius: 10px; background: rgba(61,15,24,.32); color: #ffc4cb; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+    .setup-error.show { display: block; }
+    .setup-actions { display: grid; gap: 9px; margin-top: 15px; }
+    .primary,.secondary { min-height: 46px; padding: 10px 14px; border-radius: 11px; font-weight: 750; cursor: pointer; }
+    .primary { border: 1px solid rgba(85,229,255,.85); background: linear-gradient(135deg,#0c5266,#0a3242); color: #e8fbff; box-shadow: 0 0 18px rgba(85,229,255,.12); }
+    .primary:disabled { opacity: .55; cursor: wait; }
+    .secondary { border: 1px solid rgba(103,201,222,.26); background: rgba(6,17,25,.7); color: #a8bdc8; font-size: 12px; }
+    .setup-small { margin: 12px 0 0; color: #738c9a; font-size: 10px; line-height: 1.45; text-align: center; }
+    .pc-qr-panel { display: grid; gap: 9px; margin-top: 8px; padding: 10px; border: 1px solid rgba(85,229,255,.25); border-radius: 11px; background: rgba(3,12,19,.7); }
+    .pc-qr-panel video { width: 100%; max-height: 250px; border-radius: 8px; background: #000; object-fit: cover; }
+    .pc-qr-help { margin: 0; color: #9bb4c0; font-size: 11px; line-height: 1.45; }
+    .hidden { display: none !important; }
+    @media (max-width:480px) {
+      .app { gap: 5px; padding-left: max(12px,env(safe-area-inset-left)); padding-right: max(12px,env(safe-area-inset-right)); }
+      .topbar { gap: 6px; } .brand { gap: 7px; } .wordmark { font-size: 15px; letter-spacing: .2em; }
+      .local { font-size: 9px; letter-spacing: .08em; } .badges { gap: 6px; } .ai-badge { padding: 5px 6px; font-size: 9px; }
+      .clock { min-width: 47px; font-size: 14px; } .notice { font-size: 11px; } .main { gap: clamp(6px,1.2vh,10px); }
+      .orb { width: clamp(180px,min(64vw,33svh),260px); } .caption { font-size: 13px; }
+      .suggestion { min-height: 36px; padding: 7px 12px; font-size: 13px; } .chat { max-height: min(24svh,170px); }
+    }
+    @media (max-height:700px) { .app { gap: 4px; } .main { gap: 5px; } .orb { width: clamp(168px,min(56vw,29svh),230px); } .chat { max-height: min(19svh,125px); } .suggestion { min-height: 34px; padding-top: 6px; padding-bottom: 6px; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="wordmark">JARVIS</span><span class="local">Yerel dosya</span></div>
+      <div class="badges">
+        <button class="ai-badge" id="setupButton" type="button" aria-label="AI sağlayıcı ayarları">AI AYARLA</button>
+        <time id="clock" class="clock" aria-label="Yerel saat">--:--</time>
+      </div>
+    </header>
+
+    <div class="notice" id="notice" role="status"><strong>API seçilmedi.</strong><span>Kurulum menüsünden sağlayıcı seç.</span></div>
+
+    <main class="main">
+      <button class="orb" id="voiceButton" type="button" aria-label="Jarvis ile konuşmayı başlat" title="Konuşmak için dokun"><span class="ring outer" aria-hidden="true"></span><span class="ring mid" aria-hidden="true"></span><span class="ring inner" aria-hidden="true"></span><span class="ring arc" aria-hidden="true"></span><span class="core" aria-hidden="true"></span></button>
+      <div class="state" id="state">HAZIR</div>
+      <p class="caption">Yuvarlakla konuş · Jarvis yanıtları sesli okur</p>
+      <div class="voice-settings"><button class="speech-toggle" id="speechToggle" type="button">Sesi dene · açık</button><label class="thinking-setting" for="thinkingMode">Yanıt modu<select id="thinkingMode"><option value="fast">Hızlı</option><option value="balanced">Dengeli</option><option value="deep">Derin</option></select></label></div>
+      <div class="suggestions" aria-label="Örnek komutlar">
+        <button class="suggestion" type="button" data-prompt="Jarvis, aydınlat beni">Jarvis, aydınlat beni</button>
+        <button class="suggestion" type="button" data-prompt="Kendini tanıt">Kendini tanıt</button>
+        <button class="suggestion" type="button" data-prompt="Bana tek HTML dosyasında oynanabilir küçük bir oyun yap; dosyayı indirebileyim.">Oyun yap</button>
+        <button class="suggestion" type="button" data-prompt="İstediğim özelliklerle tek dosyalık HTML hazırla ve indirme için kodu ver.">HTML hazırla</button>
+      </div>
+      <section id="chat" class="chat" aria-label="Sohbet" aria-live="polite"></section>
+    </main>
+
+    <footer>
+      <form id="form" class="composer" autocomplete="off">
+        <button class="round" type="button" id="info" aria-label="Güvenlik bilgisi" title="Güvenlik bilgisi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg></button>
+        <label class="input-wrap"><span class="sr-only">Jarvis'e yaz</span><input id="input" type="text" placeholder="Jarvis'e yaz…" enterkeyhint="send" maxlength="2000"></label>
+        <button class="send" type="submit" aria-label="Gönder" title="Gönder"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-4 16-4-6-8-2Z"></path><path d="m12 14 8-10"></path></svg></button>
+      </form>
+      <p class="footnote" id="footnote">API anahtarı bu sekmenin belleğinde kalır · dış servis seçilmeden istek gönderilmez</p>
+    </footer>
+  </div>
+
+  <div class="setup-backdrop" id="setup" role="presentation">
+    <section class="setup-card" role="dialog" aria-modal="true" aria-labelledby="setupTitle" aria-describedby="setupIntro">
+      <p class="setup-kicker">JARVIS · İLK KURULUM</p>
+      <h1 id="setupTitle">Hangi yapay zekâ API’si?</h1>
+      <p class="setup-intro" id="setupIntro">Bir sağlayıcı seçip kendi API anahtarını gir. Bağlanma testi bir kısa API isteği gönderir; sağlayıcının kotası/kredisi kullanılabilir.</p>
+      <form id="setupForm">
+        <div class="field">
+          <label for="provider">Yapay zekâ sağlayıcısı</label>
+          <select id="provider" required>
+            <option value="gemini">Google Gemini</option>
+            <option value="groq">Groq</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="abacus">Abacus.AI RouteLLM</option>
+            <option value="custom">Özel · OpenAI uyumlu servis</option>
+          </select>
+          <p class="field-hint" id="providerHint">Gemini API anahtarı; OpenAI uyumlu sohbet uç noktası.</p>
+        </div>
+        <div class="field hidden" id="baseField">
+          <label for="baseUrl">Servis adresi</label>
+          <input id="baseUrl" type="url" inputmode="url" placeholder="https://api.ornek.com/v1" autocomplete="url">
+          <p class="field-hint">/chat/completions eklemeden ana adresi yaz.</p>
+        </div>
+        <div class="field">
+          <label for="model">Model</label>
+          <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="Sağlayıcının model kimliği" required>
+          <p class="field-hint">Öntanımlı modeli düzenleyebilirsin. Model kimliği sağlayıcı hesabında bulunur.</p>
+        </div>
+        <div class="field">
+          <label for="apiKey">API anahtarı</label>
+          <input id="apiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Anahtarını buraya yapıştır" required>
+          <p class="field-hint">Bağlantı başarılı olunca bu cihazdaki tarayıcıda kaydedilir; bir daha yazman gerekmez.</p>
+        </div>
+        <div class="field">
+          <label>Telefon / PC eşleştirme</label>
+          <button class="secondary" id="pcQrButton" type="button">PC’ye QR kod ile bağlan</button>
+          <div class="pc-qr-panel hidden" id="pcQrPanel">
+            <video id="pcQrVideo" playsinline muted aria-label="PC eşleştirme QR kodu kamerası"></video>
+            <p class="pc-qr-help" id="pcQrHelp">PC’de Jarvis yardımcı programını başlatıp ekrandaki QR kodu okut. Yalnızca kendi, aynı Wi‑Fi’deki bilgisayarının QR’sini kullan.</p>
+            <label class="field-hint" for="pcQrUrl">Kamera çalışmazsa PC ekranındaki bağlantı adresini buraya yapıştır:</label>
+            <input id="pcQrUrl" type="url" inputmode="url" autocomplete="off" placeholder="http://192.168.x.x:8765/phone?pair=…">
+            <button class="primary" id="pcQrOpen" type="button">PC’ye bağlan</button>
+          </div>
+        </div>
+        <div class="security-note"><strong>Güvenlik:</strong> Anahtar, kaydetmeyi seçersen tarayıcı depolamasında şifrelenmeden tutulur; bu cihazı kullanan biri okuyabilir. Anahtar doğrudan seçtiğin sağlayıcıya gider. Yalnızca kendi cihazında kullan. Bazı tarayıcılar yerel dosyadan API çağrısını CORS nedeniyle engelleyebilir.</div>
+        <div class="setup-error" id="setupError" role="alert"></div>
+        <div class="setup-actions">
+          <button class="primary" id="connectButton" type="submit">Bağlan ve dene · 1 API isteği</button>
+          <button class="secondary hidden" id="forgetButton" type="button">Kaydedilmiş API anahtarını bu cihazdan sil</button>
+          <button class="secondary" id="demoButton" type="button">Şimdilik sınırlı demo ile devam et</button>
+        </div>
+        <p class="setup-small">Bağlanma testi başarısızsa anahtarı/modeli kontrol et. CORS engelini tek HTML dosyası aşamaz; o durumda yerel bir yardımcı sunucu gerekir, site yayımlamak gerekmez.</p>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const providers = {
+        gemini: { name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-helium', hint: 'Google AI Studio Gemini API anahtarı · OpenAI uyumlu sohbet uç noktası.' },
+        groq: { name: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', hint: 'Groq API anahtarı · istekler doğrudan Groq’a gider.' },
+        openai: { name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', hint: 'OpenAI API anahtarı · ücretlendirme OpenAI hesabına bağlıdır.' },
+        anthropic: { name: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', hint: 'Claude API anahtarı · tarayıcıdan doğrudan istek CORS nedeniyle engellenebilir.' },
+        openrouter: { name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/auto', hint: 'OpenRouter anahtarı · model seçimi hesabındaki erişime bağlıdır.' },
+        abacus: { name: 'Abacus.AI RouteLLM', base: 'https://routellm.abacus.ai/v1', model: 'route-llm', hint: 'Abacus RouteLLM anahtarı · erişim ve ücret hesabına bağlıdır.' },
+        custom: { name: 'Özel OpenAI uyumlu servis', base: '', model: '', hint: 'OpenAI Chat Completions biçimini destekleyen servis adresi gerekir.' }
+      };
+      const clock = document.getElementById('clock');
+      const form = document.getElementById('form');
+      const input = document.getElementById('input');
+      const chat = document.getElementById('chat');
+      const state = document.getElementById('state');
+      const voiceButton = document.getElementById('voiceButton');
+      const setup = document.getElementById('setup');
+      const setupForm = document.getElementById('setupForm');
+      const providerSelect = document.getElementById('provider');
+      const apiKeyInput = document.getElementById('apiKey');
+      const modelInput = document.getElementById('model');
+      const baseUrlInput = document.getElementById('baseUrl');
+      const baseField = document.getElementById('baseField');
+      const setupError = document.getElementById('setupError');
+      const connectButton = document.getElementById('connectButton');
+      const forgetButton = document.getElementById('forgetButton');
+      const setupButton = document.getElementById('setupButton');
+      const notice = document.getElementById('notice');
+      const footnote = document.getElementById('footnote');
+      const pcQrPanel = document.getElementById('pcQrPanel');
+      const pcQrVideo = document.getElementById('pcQrVideo');
+      const pcQrHelp = document.getElementById('pcQrHelp');
+      const pcQrUrl = document.getElementById('pcQrUrl');
+      const STORAGE_KEY = 'jarvis-local-api-settings-v1';
+      const SPEECH_STORAGE_KEY = 'jarvis-speech-enabled-v1';
+      const THINKING_STORAGE_KEY = 'jarvis-thinking-mode-v1';
+      let active = null;
+      let history = [];
+      let busy = false;
+      let savedOnDevice = false;
+      let voiceMode = false;
+      let voiceAwaiting = false;
+      let recognition = null;
+      let lastUserPrompt = '';
+      function readSpeechEnabled() {
+        try { return localStorage.getItem(SPEECH_STORAGE_KEY) !== 'false'; }
+        catch { return true; }
+      }
+      function saveSpeechEnabled(value) {
+        try { localStorage.setItem(SPEECH_STORAGE_KEY, String(value)); } catch {}
+      }
+      function readThinkingMode() {
+        try {
+          const value = localStorage.getItem(THINKING_STORAGE_KEY);
+          return ['fast', 'balanced', 'deep'].includes(value) ? value : 'balanced';
+        } catch { return 'balanced'; }
+      }
+      function saveThinkingMode(value) {
+        try { localStorage.setItem(THINKING_STORAGE_KEY, value); } catch {}
+      }
+      let speechEnabled = readSpeechEnabled();
+      let thinkingMode = readThinkingMode();
+      let speechUnlocked = false;
+      const speechToggle = document.getElementById('speechToggle');
+      const thinkingModeSelect = document.getElementById('thinkingMode');
+
+      function findTurkishVoice() {
+        const voices = window.speechSynthesis?.getVoices?.() || [];
+        const turkish = voices.filter(voice => /^tr[-_]/i.test(voice.lang || ''));
+        const maleMarker = /\b(male|man|erkek)\b/i;
+        const maleNames = /\b(cem|yusuf|ahmet|mehmet|murat|ali|kerem|emre|kaan|can|burak|tolga|omer|ömer|serkan|baris|barış)\b/i;
+        return turkish.find(voice => maleMarker.test(`${voice.name} ${voice.voiceURI}`))
+          || turkish.find(voice => maleNames.test(`${voice.name} ${voice.voiceURI}`))
+          || turkish[0]
+          || voices.find(voice => voice.default)
+          || null;
+      }
+
+      function updateSpeechToggle() {
+        if (!speechToggle) return;
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+          speechToggle.textContent = 'Bu tarayıcıda ses yok';
+          speechToggle.disabled = true;
+        } else if (!speechEnabled) {
+          speechToggle.textContent = 'Sesli yanıt kapalı · aç';
+          speechToggle.disabled = false;
+        } else {
+          speechToggle.textContent = speechUnlocked ? 'Sesli yanıt: açık · kapat' : 'Sesi dene · açık';
+          speechToggle.disabled = false;
+        }
+      }
+
+      function updateClock() {
+        clock.textContent = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      }
+      updateClock();
+      setInterval(updateClock, 30000);
+
+      function readSavedSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const saved = JSON.parse(raw);
+          const p = providers[saved?.id];
+          if (!p || typeof saved.key !== 'string' || !saved.key || typeof saved.model !== 'string' || !saved.model) return null;
+          const base = saved.id === 'custom' ? safeBase(saved.base) : p.base;
+          return { id: saved.id, name: p.name, key: saved.key, model: saved.model, base };
+        } catch { return null; }
+      }
+
+      function saveSettings(cfg) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: cfg.id, key: cfg.key, model: cfg.model, base: cfg.base }));
+          return true;
+        } catch { return false; }
+      }
+
+      function removeSavedSettings() {
+        try { localStorage.removeItem(STORAGE_KEY); return true; }
+        catch { return false; }
+      }
+
+      function message(text, kind) {
+        const item = document.createElement('div');
+        item.className = 'message' + (kind === 'jarvis' ? ' jarvis' : '');
+        const label = document.createElement('span');
+        label.className = 'message-label';
+        label.textContent = kind === 'jarvis' ? (active ? 'Jarvis · AI' : 'Jarvis · demo') : 'Sen';
+        const body = document.createElement('span');
+        const files = kind === 'jarvis' ? extractGeneratedFiles(text) : [];
+        body.textContent = files.length
+          ? `Hazırladım: ${files.map(file => file.name).join(', ')}. İndirmek için aşağıdaki düğmelere dokun.`
+          : text;
+        item.append(label, body);
+        if (files.length) attachGeneratedDownloads(item, files);
+        chat.appendChild(item);
+        chat.scrollTop = chat.scrollHeight;
+        return item;
+      }
+
+      function demoReply(text) {
+        const q = text.toLocaleLowerCase('tr-TR').replace(/[’'`]/g, '').trim();
+        if (q.includes('aydınlat beni') || q === 'merhaba' || q === 'selam' || q === 'hey jarvis') return 'Merhaba. Bu sınırlı demo yanıtıdır; gerçek bir yapay zekâ modelinden üretilmedi.';
+        if (q.includes('kendini tanıt') || q.includes('ne yapabilirsin') || q.includes('yardım') || q.includes('komut')) return 'Bu çevrimdışı demoda yalnızca birkaç hazır yanıt var. Genel sohbet ve güncel bilgiler için kurulum menüsünden bir AI API’si bağlamalısın.';
+        return 'Gerçek bir AI bağlı değil; bu çevrimdışı demo soruna yanıt üretemez. Uydurma bilgi vermeyeceğim.';
+      }
+
+      function extractHtmlSource(text) {
+        const blocks = [...String(text).matchAll(/```(?:html|htm)\s*([\s\S]*?)```/gi)];
+        for (const block of blocks) {
+          const source = block[1].trim();
+          if (/<(?:!doctype\s+html|html\b)/i.test(source)) return source;
+        }
+        const sourceStart = String(text).search(/<!doctype\s+html|<html\b/i);
+        if (sourceStart >= 0) {
+          const source = String(text).slice(sourceStart).trim();
+          if (/<\/html\s*>/i.test(source)) return source;
+        }
+        return '';
+      }
+
+      function safeDownloadName(raw) {
+        const name = String(raw || '').trim().split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^\.+/, '');
+        return name || 'jarvis-dosyasi.txt';
+      }
+
+      function extractGeneratedFiles(text) {
+        const source = String(text);
+        const files = [];
+        const pattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:FILE|DOSYA)\s*:\s*([^\r\n]+)\s*\r?\n```[A-Za-z0-9+#._-]*\s*\r?\n([\s\S]*?)```/gi;
+        for (const match of source.matchAll(pattern)) {
+          const name = safeDownloadName(match[1]);
+          if (!files.some(file => file.name === name)) files.push({ name, content: match[2].replace(/\s+$/, '') });
+        }
+        if (files.length) return files;
+        const html = extractHtmlSource(source);
+        if (html) return [{ name: /oyun|game/i.test(lastUserPrompt) ? 'jarvis-oyun.html' : 'jarvis-sayfa.html', content: html }];
+        return files;
+      }
+
+      function mimeTypeFor(name) {
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        return ({ html: 'text/html;charset=utf-8', htm: 'text/html;charset=utf-8', css: 'text/css;charset=utf-8', js: 'text/javascript;charset=utf-8', json: 'application/json;charset=utf-8', md: 'text/markdown;charset=utf-8', txt: 'text/plain;charset=utf-8', py: 'text/x-python;charset=utf-8', ps1: 'text/plain;charset=utf-8', svg: 'image/svg+xml;charset=utf-8', xml: 'application/xml;charset=utf-8' })[ext] || 'application/octet-stream';
+      }
+
+      async function downloadFile(content, filename) {
+        const name = safeDownloadName(filename);
+        const helperMode = location.pathname === '/jarvis' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+        let savePromise = null;
+        if (helperMode) {
+          savePromise = fetch('/api/save-file', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name, content })
+            }).then(async response => {
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+            return true;
+          });
+        }
+        const blob = new Blob([content], { type: mimeTypeFor(name) });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+        if (!savePromise) return false;
+        try { return await savePromise; }
+        catch (error) {
+          window.alert('JarvisWorkspace’e kaydedilemedi; tarayıcı indirmesi yine başlatıldı. ' + (error?.message || ''));
+          return false;
+        }
+      }
+
+      function speakReply(text) {
+        if (!speechEnabled) return;
+        const synth = window.speechSynthesis;
+        if (!synth || !window.SpeechSynthesisUtterance) {
+          state.textContent = 'SES DESTEKLENMİYOR';
+          return;
+        }
+        const selectedVoice = findTurkishVoice();
+        let spoken = String(text).replace(/```[\s\S]*?```/g, ' HTML veya oyun dosyan hazır; indirme düğmesine dokunabilirsin. ')
+          .replace(/<[^>]*>/g, ' ').replace(/[#*_`]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!spoken) spoken = 'Dosyan hazır. İndirme düğmesini kullanabilirsin.';
+        const utterance = new window.SpeechSynthesisUtterance(spoken.slice(0, 1400));
+        utterance.lang = 'tr-TR';
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        if (selectedVoice) utterance.voice = selectedVoice;
+        utterance.onstart = () => { state.textContent = 'KONUŞUYOR'; };
+        utterance.onend = () => {
+          if (voiceMode) {
+            voiceAwaiting = false;
+            setTimeout(startListening, 250);
+          } else {
+            state.textContent = active ? 'BAĞLANDI' : 'HAZIR';
+          }
+        };
+        utterance.onerror = () => {
+          state.textContent = 'SES OYNATILAMADI';
+          if (voiceMode) {
+            voiceAwaiting = false;
+            setTimeout(startListening, 250);
+          }
+        };
+        synth.cancel();
+        synth.speak(utterance);
+      }
+
+      speechToggle.addEventListener('click', () => {
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+          message('Bu tarayıcı konuşma sentezini desteklemiyor. Jarvis yanıtlarını yazıyla göstermeye devam eder.', 'jarvis');
+          return;
+        }
+        if (speechEnabled && speechUnlocked) {
+          speechEnabled = false;
+          saveSpeechEnabled(false);
+          window.speechSynthesis.cancel();
+          updateSpeechToggle();
+          state.textContent = active ? 'BAĞLANDI' : 'HAZIR';
+          return;
+        }
+        speechEnabled = true;
+        saveSpeechEnabled(true);
+        speechUnlocked = true;
+        updateSpeechToggle();
+        speakReply('Sesli yanıt açık.');
+      });
+      window.speechSynthesis?.addEventListener?.('voiceschanged', updateSpeechToggle);
+      updateSpeechToggle();
+
+      function startListening() {
+        if (!voiceMode || busy) return;
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Recognition) {
+          voiceMode = false;
+          voiceAwaiting = false;
+          voiceButton.classList.remove('listening');
+          state.textContent = 'SES DESTEKLENMİYOR';
+          message('Bu tarayıcıda konuşmayı yazıya çevirme desteklenmiyor. iPhone klavyesindeki mikrofonu kullanabilir ya da başka bir tarayıcıda deneyebilirsin.', 'jarvis');
+          return;
+        }
+        try {
+          const rec = new Recognition();
+          recognition = rec;
+          rec.lang = 'tr-TR';
+          rec.continuous = false;
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          rec.onstart = () => {
+            voiceButton.classList.add('listening');
+            voiceButton.setAttribute('aria-label', 'Dinleniyor; durdurmak için dokun');
+            state.textContent = 'DİNLİYOR';
+          };
+          rec.onresult = event => {
+            const transcript = Array.from(event.results || []).map(result => result[0]?.transcript || '').join(' ').trim();
+            if (!transcript) return;
+            input.value = transcript;
+            voiceAwaiting = true;
+            state.textContent = 'GÖNDERİLİYOR';
+            form.requestSubmit();
+          };
+          rec.onerror = event => {
+            voiceMode = false;
+            voiceAwaiting = false;
+            voiceButton.classList.remove('listening');
+            voiceButton.setAttribute('aria-label', 'Jarvis ile konuşmayı başlat');
+            state.textContent = 'MİKROFON HATASI';
+            const reason = event.error === 'not-allowed' ? 'Mikrofon izni verilmedi.' : 'Ses algılanamadı; mikrofon iznini ve internet bağlantısını kontrol et.';
+            message(reason, 'jarvis');
+          };
+          rec.onend = () => {
+            if (recognition === rec) recognition = null;
+            voiceButton.classList.remove('listening');
+            if (voiceMode && !voiceAwaiting) {
+              voiceMode = false;
+              voiceButton.setAttribute('aria-label', 'Jarvis ile konuşmayı başlat');
+              state.textContent = active ? 'BAĞLANDI' : 'HAZIR';
+            }
+          };
+          rec.start();
+        } catch {
+          voiceMode = false;
+          voiceAwaiting = false;
+          voiceButton.classList.remove('listening');
+          state.textContent = 'HAZIR';
+          message('Mikrofon açılamadı. Tarayıcı izinlerini ve internet bağlantısını kontrol et.', 'jarvis');
+        }
+      }
+
+      function stopVoice() {
+        voiceMode = false;
+        voiceAwaiting = false;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        const rec = recognition;
+        recognition = null;
+        if (rec) { rec.onend = null; try { rec.stop(); } catch {} }
+        voiceButton.classList.remove('listening');
+        voiceButton.setAttribute('aria-label', 'Jarvis ile konuşmayı başlat');
+        state.textContent = active ? 'BAĞLANDI' : 'HAZIR';
+      }
+
+      function thinkingInstruction() {
+        if (thinkingMode === 'fast') return 'Yanıt hızını ve kısalığı önceliklendir; basit sorularda doğrudan cevabı hemen ver. Zor veya önemli konularda gerekli doğruluğu koru ama gereksiz uzatma.';
+        if (thinkingMode === 'deep') return 'Karmaşık, önemli, matematik veya kod görevlerinde daha dikkatli analiz yap, varsayımları ve olası hataları kontrol et; kullanıcıya sonucu ve gerekli kısa gerekçeyi ver, gizli düşünce zincirini açıklama. Basit soruları yine kısa yanıtla.';
+        return 'Hız ve doğruluk arasında denge kur; basit soruları kısa, karmaşık istekleri gerektiği kadar ayrıntılı yanıtla.';
+      }
+
+      function makeSystemPrompt() {
+        return 'Sen Jarvis adlı yardımcı bir yapay zekâsın. Kullanıcıyla Türkçe konuş. Bilmediğin veya güncel olarak doğrulayamadığın bilgileri uydurma; emin değilsen bunu açıkça belirt. Kullanıcı tek dosyalı HTML, oyun veya web arayüzü isterse dış bağımlılık kullanmadan çalışan eksiksiz tek HTML üret. Birden fazla dosya istenirse her dosyayı şu biçimde ver: `### FILE: dosya-adi.ext` satırı, ardından uygun dil etiketli tek bir kod bloğu; dosyaları ayrı ayrı indirilebilir olacak şekilde ver. Oyun istenirse hemen oynanabilir, klavye/dokunmatik uyumlu bir mini oyun yap. Siteyi yayımladığını iddia etme. Bu tek HTML, Windows komutlarını çalıştıramaz veya PC’yi kontrol edemez; bunları yaptığını iddia et. Yanıt modu: ' + thinkingInstruction();
+      }
+
+      function setConnected(cfg, { persisted = false, initial = false } = {}) {
+        active = cfg;
+        history = [{ role: 'system', content: makeSystemPrompt() }];
+        setup.classList.add('hidden');
+        setupButton.textContent = 'AI · ' + cfg.name;
+        setupButton.classList.add('connected');
+        setupButton.setAttribute('aria-label', 'AI ayarlarını değiştir');
+        savedOnDevice = persisted;
+        forgetButton.classList.toggle('hidden', !persisted);
+        if (initial) {
+          notice.innerHTML = '<strong>Kaydedilmiş API ayarı yüklendi.</strong><span>İlk mesajında sağlayıcıya bağlanır.</span>';
+        } else if (persisted) {
+          notice.innerHTML = '<strong>AI bağlandı ve ayar kaydedildi.</strong><span>Sonraki açılışta anahtar tekrar sorulmaz.</span>';
+        } else {
+          notice.innerHTML = '<strong>AI bağlantı testi başarılı.</strong><span>Tarayıcı kaydetmeye izin vermedi; tekrar sorması gerekebilir.</span>';
+        }
+        footnote.textContent = persisted
+          ? 'API anahtarı bu cihazın tarayıcı deposunda şifrelenmeden saklanıyor · her mesaj kota/kredi kullanabilir'
+          : 'API anahtarı yalnızca bu sekmede · her mesaj kota/kredi kullanabilir';
+        if (!initial) message('Bağlandım. Yanıtlar seçtiğin AI sağlayıcısından gelir; API kullanımı hesabına yazılabilir.', 'jarvis');
+        input.focus();
+      }
+
+      function openSetup() {
+        setup.classList.remove('hidden');
+        setupError.classList.remove('show');
+        apiKeyInput.value = active ? active.key : '';
+        if (active) {
+          providerSelect.value = active.id;
+          modelInput.value = active.model;
+          baseUrlInput.value = active.base === providers[active.id]?.base ? '' : active.base;
+        }
+        forgetButton.classList.toggle('hidden', !savedOnDevice);
+        updateProviderFields(false);
+        setTimeout(() => apiKeyInput.focus(), 40);
+      }
+
+      let pcQrStream = null;
+      let pcQrScanning = false;
+      function stopPcQrCamera() {
+        pcQrScanning = false;
+        if (pcQrStream) pcQrStream.getTracks().forEach(track => track.stop());
+        pcQrStream = null;
+        pcQrVideo.srcObject = null;
+      }
+      function validatePcQrUrl(raw) {
+        const url = new URL(String(raw || '').trim());
+        const parts = url.hostname.split('.').map(Number);
+        const privateV4 = parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255) &&
+          (parts[0] === 10 || (parts[0] === 192 && parts[1] === 168) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31));
+        if (url.protocol !== 'http:' || !privateV4 || url.port !== '8765' || url.pathname !== '/phone' || !url.searchParams.get('pair')) {
+          throw new Error('Yalnızca PC yardımcı programının yerel QR adresi kabul edilir (http://özel-IP:8765/phone?pair=…).');
+        }
+        return url.href;
+      }
+      async function startPcQrCamera() {
+        pcQrPanel.classList.remove('hidden');
+        if (!navigator.mediaDevices?.getUserMedia || !('BarcodeDetector' in window)) {
+          pcQrHelp.textContent = 'Bu görüntüleyici kamerayla QR taramayı desteklemiyor. PC’deki “Bağlantı adresini aç” bağlantısını kopyalayıp aşağıya yapıştır.';
+          return;
+        }
+        try {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          pcQrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          pcQrVideo.srcObject = pcQrStream;
+          await pcQrVideo.play();
+          pcQrHelp.textContent = 'Kamerayı PC’deki tek kullanımlık eşleştirme QR koduna tut.';
+          pcQrScanning = true;
+          const scan = async () => {
+            if (!pcQrScanning) return;
+            try {
+              if (pcQrVideo.readyState >= 2) {
+                const codes = await detector.detect(pcQrVideo);
+                if (codes.length && codes[0].rawValue) {
+                  pcQrUrl.value = codes[0].rawValue;
+                  stopPcQrCamera();
+                  document.getElementById('pcQrOpen').click();
+                  return;
+                }
+              }
+            } catch {}
+            if (pcQrScanning) setTimeout(scan, 260);
+          };
+          scan();
+        } catch (error) {
+          stopPcQrCamera();
+          pcQrHelp.textContent = 'Kamera açılamadı; görüntüleyici izni vermemiş olabilir. PC’deki bağlantı adresini aşağıya yapıştır.';
+        }
+      }
+      document.getElementById('pcQrButton').addEventListener('click', startPcQrCamera);
+      document.getElementById('pcQrOpen').addEventListener('click', () => {
+        try {
+          const destination = validatePcQrUrl(pcQrUrl.value);
+          stopPcQrCamera();
+          window.location.assign(destination);
+        } catch (error) {
+          pcQrHelp.textContent = error.message;
+          pcQrPanel.classList.remove('hidden');
+        }
+      });
+
+      function updateProviderFields(replaceModel) {
+        const id = providerSelect.value;
+        const p = providers[id];
+        document.getElementById('providerHint').textContent = p.hint;
+        baseField.classList.toggle('hidden', id !== 'custom');
+        baseUrlInput.required = id === 'custom';
+        if (replaceModel || !modelInput.value) modelInput.value = p.model;
+        if (id !== 'custom') baseUrlInput.value = '';
+      }
+      providerSelect.addEventListener('change', () => updateProviderFields(true));
+      thinkingModeSelect.value = thinkingMode;
+      thinkingModeSelect.addEventListener('change', () => {
+        thinkingMode = ['fast', 'balanced', 'deep'].includes(thinkingModeSelect.value) ? thinkingModeSelect.value : 'balanced';
+        saveThinkingMode(thinkingMode);
+        if (history.length) history[0] = { role: 'system', content: makeSystemPrompt() };
+        const labels = { fast: 'Hızlı', balanced: 'Dengeli', deep: 'Derin' };
+        notice.innerHTML = `<strong>${labels[thinkingMode]} yanıt modu kaydedildi.</strong><span>Bu seçim sonraki açılışta da korunur.</span>`;
+      });
+
+      apiKeyInput.addEventListener('input', () => {
+        if (/^AQ\./i.test(apiKeyInput.value.trim()) && providerSelect.value !== 'gemini') {
+          providerSelect.value = 'gemini';
+          updateProviderFields(true);
+          setupError.textContent = 'AQ. biçimi Google AI Studio Gemini yetkilendirme anahtarına benziyor; Google Gemini seçildi. Anahtarın geçerliliğini AI Studio’da kontrol et.';
+          setupError.classList.add('show');
+        }
+      });
+
+      function safeBase(raw) {
+        const value = String(raw || '').trim().replace(/\/+$/, '');
+        const u = new URL(value);
+        if (!['https:', 'http:'].includes(u.protocol)) throw new Error('Servis adresi http:// veya https:// ile başlamalı.');
+        if (u.username || u.password) throw new Error('Adres içine kullanıcı adı/şifre koyma.');
+        return value;
+      }
+
+      function headersFor(cfg) {
+        const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key };
+        if (cfg.id === 'anthropic') {
+          headers['x-api-key'] = cfg.key;
+          headers['anthropic-version'] = '2023-06-01';
+          headers['anthropic-dangerous-direct-browser-access'] = 'true';
+        }
+        if (cfg.id === 'openrouter') {
+          headers['X-Title'] = 'Jarvis Local HTML';
+        }
+        return headers;
+      }
+
+      async function callAI(cfg, messages, timeoutMs = 45000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const latestUserText = [...messages].reverse().find(item => item.role === 'user')?.content || '';
+        const codeTask = /html|oyun|kod|dosya|script|uygulama|game|code|program/i.test(latestUserText);
+        const tokenCaps = codeTask
+          ? { fast: 2800, balanced: 5200, deep: 8000 }
+          : { fast: 500, balanced: 1300, deep: 2800 };
+        try {
+          const response = await fetch(cfg.base + '/chat/completions', {
+            method: 'POST',
+            headers: headersFor(cfg),
+            body: JSON.stringify({ model: cfg.model, messages, max_tokens: tokenCaps[thinkingMode] || tokenCaps.balanced }),
+            signal: controller.signal
+          });
+          const raw = await response.text();
+          let data;
+          try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) } }; }
+          if (!response.ok) {
+            const detail = String(data?.error?.message || data?.message || `HTTP ${response.status}`).slice(0, 240);
+            if (response.status === 401) throw new Error('API anahtarı geçersiz, etkinleşmemiş veya bu sağlayıcıya uygun olmayabilir. ' + detail);
+            if (response.status === 403) throw new Error('Erişim reddedildi (403). Anahtarın doğru sağlayıcı/projeye ait olduğunu, Gemini API erişiminin ve anahtar izinlerinin açık olduğunu kontrol et. ' + detail);
+            if (response.status === 429) throw new Error('Sağlayıcı kotası dolu ya da istek sınırına ulaşıldı. ' + detail);
+            if (response.status === 404) {
+              const hint = cfg.id === 'abacus'
+                ? 'Abacus.AI için RouteLLM uç noktası/model bulunamadı. Abacus sağlayıcısını ve route-llm modelini kontrol et.'
+                : /^AQ\./i.test(cfg.key)
+                  ? 'AQ. biçimi Google Gemini yetkilendirme anahtarı olabilir. Sağlayıcı olarak Google Gemini’yi seç; model gemini-helium ve Google Gemini uç noktası kullanılmalı.'
+                  : 'Seçili sağlayıcıyı ve model adını kontrol et; bu 404 çoğunlukla yanlış uç nokta veya model demektir.';
+              throw new Error('HTTP 404: ' + hint + ' ' + detail);
+            }
+            throw new Error(`Sağlayıcı HTTP ${response.status}: ${detail}`);
+          }
+          const content = data?.choices?.[0]?.message?.content;
+          const answer = Array.isArray(content) ? content.map(x => x?.text || '').join('') : String(content || '');
+          if (!answer.trim()) throw new Error('Sağlayıcı boş yanıt verdi. Model adını kontrol et.');
+          return answer.trim();
+        } catch (err) {
+          if (err?.name === 'AbortError') throw new Error('İstek zaman aşımına uğradı. Biraz sonra yeniden dene.');
+          if (err instanceof TypeError) throw new Error('Bağlantı kurulamadı. İnterneti kontrol et. Dosyayı file:// olarak açtıysan tarayıcı CORS engeli olabilir; tek HTML bunu aşamaz.');
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      setupForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setupError.classList.remove('show');
+        if (busy) return;
+        const id = providerSelect.value;
+        const p = providers[id];
+        const key = apiKeyInput.value.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '').trim();
+        const model = modelInput.value.trim();
+        if (!key) { setupError.textContent = 'API anahtarını gir.'; setupError.classList.add('show'); apiKeyInput.focus(); return; }
+        if (!model) { setupError.textContent = 'Model adını gir.'; setupError.classList.add('show'); modelInput.focus(); return; }
+        let base;
+        try { base = id === 'custom' ? safeBase(baseUrlInput.value) : p.base; }
+        catch (err) { setupError.textContent = err.message; setupError.classList.add('show'); baseUrlInput.focus(); return; }
+        const cfg = { id, name: p.name, key, model, base };
+        busy = true;
+        connectButton.disabled = true;
+        connectButton.textContent = 'Bağlantı deneniyor…';
+        try {
+          const test = await callAI(cfg, [
+            { role: 'system', content: 'Reply briefly in Turkish.' },
+            { role: 'user', content: 'Yalnızca "Hazırım." yaz.' }
+          ], 45000);
+          const persisted = saveSettings(cfg);
+          setConnected(cfg, { persisted });
+          state.textContent = 'BAĞLANDI';
+          if (test) message(`Bağlantı denemesi: ${test.slice(0,140)}`, 'jarvis');
+        } catch (err) {
+          setupError.textContent = err?.message || 'Bağlantı kurulamadı.';
+          setupError.classList.add('show');
+        } finally {
+          busy = false;
+          connectButton.disabled = false;
+          connectButton.textContent = 'Bağlan ve dene · 1 API isteği';
+        }
+      });
+
+      forgetButton.addEventListener('click', () => {
+        if (!removeSavedSettings()) {
+          setupError.textContent = 'Tarayıcı bu dosya için kayıt alanına erişemedi; ayar silinemedi.';
+          setupError.classList.add('show');
+          return;
+        }
+        active = null;
+        history = [];
+        savedOnDevice = false;
+        apiKeyInput.value = '';
+        forgetButton.classList.add('hidden');
+        setupButton.textContent = 'AI AYARLA';
+        setupButton.classList.remove('connected');
+        notice.innerHTML = '<strong>Kaydedilmiş API ayarı silindi.</strong><span>İstersen yeni anahtar girebilirsin.</span>';
+        footnote.textContent = 'Kaydedilmiş anahtar bu tarayıcıdan silindi';
+        setupError.textContent = 'Bu cihazdaki kaydedilmiş API anahtarı silindi.';
+        setupError.classList.add('show');
+        state.textContent = 'HAZIR';
+      });
+
+      document.getElementById('demoButton').addEventListener('click', () => {
+        active = null;
+        history = [];
+        apiKeyInput.value = '';
+        setup.classList.add('hidden');
+        setupButton.textContent = 'AI AYARLA';
+        setupButton.classList.remove('connected');
+        notice.innerHTML = '<strong>Demo · sınırlı.</strong><span>Gerçek AI bağlı değil; hazır yanıtlar kullanılır.</span>';
+        footnote.textContent = 'Sınırlı demo · bu dosya ağa bağlanmaz';
+        input.focus();
+      });
+
+      setupButton.addEventListener('click', openSetup);
+      document.getElementById('info').addEventListener('click', () => {
+        message('Kaydettiysen API anahtarı tarayıcı deposunda şifrelenmeden saklanır. Doğrudan seçtiğin sağlayıcıya gider; paylaşılmış cihazda kullanma. Bu dosya site veya güvenli sunucu değildir.', 'jarvis');
+      });
+
+      voiceButton.addEventListener('click', () => {
+        if (voiceMode) { stopVoice(); return; }
+        if (!active) {
+          openSetup();
+          message('Önce AI sağlayıcısını bağla; sonra yuvarlağa dokunarak konuşabilirsin.', 'jarvis');
+          return;
+        }
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        voiceMode = true;
+        voiceAwaiting = false;
+        startListening();
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text || busy) { if (!text) input.focus(); return; }
+        lastUserPrompt = text;
+        message(text, 'user');
+        input.value = '';
+        const modeLabels = { fast: 'HIZLI', balanced: 'DENGELİ', deep: 'DERİN' };
+        state.textContent = active ? `DÜŞÜNÜYOR · ${modeLabels[thinkingMode]}` : 'DEMO YANITI';
+        if (!active) {
+          window.setTimeout(() => { const reply = demoReply(text); message(reply, 'jarvis'); state.textContent = 'HAZIR'; speakReply(reply); input.focus(); }, 180);
+          return;
+        }
+        busy = true;
+        try {
+          history.push({ role: 'user', content: text });
+          if (history.length > 21) history.splice(1, history.length - 21);
+          const answer = await callAI(active, history);
+          history.push({ role: 'assistant', content: answer });
+          message(answer, 'jarvis');
+          state.textContent = 'BAĞLANDI';
+          speakReply(answer);
+        } catch (err) {
+          const errorText = 'AI isteği başarısız: ' + (err?.message || 'Bilinmeyen hata.');
+          message(errorText, 'jarvis');
+          state.textContent = 'BAĞLANTI HATASI';
+          speakReply(errorText);
+        } finally {
+          busy = false;
+          input.focus();
+        }
+      });
+
+      document.querySelectorAll('[data-prompt]').forEach((button) => {
+        button.addEventListener('click', () => { input.value = button.dataset.prompt || ''; form.requestSubmit(); });
+      });
+      function attachGeneratedDownloads(item, files) {
+        for (const file of files) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'download-html';
+          const helperMode = location.pathname === '/jarvis' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+          button.textContent = helperMode ? `${file.name} · PC’ye kaydet ve indir` : `${file.name} dosyasını indir`;
+          button.addEventListener('click', () => {
+            button.disabled = true;
+            downloadFile(file.content, file.name).then(saved => {
+              if (saved) button.textContent = `${file.name} · JarvisWorkspace’e kaydedildi`;
+            }).finally(() => { button.disabled = false; });
+          });
+          item.appendChild(button);
+        }
+      }
+      updateProviderFields(false);
+      const saved = readSavedSettings();
+      if (saved) {
+        setConnected(saved, { persisted: true, initial: true });
+        state.textContent = 'AYAR YÜKLENDİ';
+      } else {
+        setTimeout(() => providerSelect.focus(), 80);
+      }
+    })();
+  </script>
+</body>
+</html>
