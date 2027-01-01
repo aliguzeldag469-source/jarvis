@@ -12,8 +12,26 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import uuid
 from pathlib import Path
+
+def startup_log(message: str) -> None:
+    """Print and save startup status beside the EXE so failures are diagnosable."""
+    try:
+        executable = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve()
+        log_path = executable.parent / "Jarvis_PC_startup.log"
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message.rstrip()}\n")
+    except Exception:
+        pass
+    try:
+        print(message, flush=True)
+    except Exception:
+        pass
+
+
+startup_log("Jarvis PC yardımcı programı başlatılıyor.")
 
 if __name__ == "__main__" and os.name == "nt" and not getattr(sys, "frozen", False):
     required_packages = {
@@ -35,8 +53,19 @@ if __name__ == "__main__" and os.name == "nt" and not getattr(sys, "frozen", Fal
         subprocess.run(pip_command + missing_packages, check=True)
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
-from flask import Flask, abort, jsonify, make_response, redirect, request, send_file
-import qrcode
+try:
+    from flask import Flask, abort, jsonify, make_response, redirect, request, send_file
+    import qrcode
+except Exception:
+    error_details = traceback.format_exc()
+    startup_log("Gerekli bileşenler yüklenemedi:\n" + error_details)
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, "Jarvis PC başlatılamadı. Jarvis_PC_startup.log dosyasını kontrol edin.", "Jarvis PC", 0x10)
+        except Exception:
+            pass
+    raise
 
 try:
     import pyautogui
@@ -520,14 +549,26 @@ def api_save_file():
 
 
 if __name__ == "__main__":
+    startup_log("Başlangıç kontrolleri tamamlandı; yerel sunucu hazırlanıyor.")
     if os.name != "nt":
-        print("This helper is designed for Windows 10/11. This environment is not Windows; no desktop control will run here.")
-    print("Jarvis PC helper — local network only")
-    print(f"PC admin: http://127.0.0.1:{PORT}/admin")
-    print(f"Phone QR URL: {PAIR_URL}")
-    print(f"Workspace: {WORKSPACE}")
-    print("Use a trusted private Wi-Fi only. HTTP traffic is not encrypted. Stop this window when done.")
+        startup_log("Bu yardımcı Windows 10/11 için tasarlanmıştır; bu ortamda masaüstü kontrolü çalışmaz.")
+    startup_log("Jarvis PC helper — yalnızca yerel ağ")
+    startup_log(f"PC yönetim sayfası: http://127.0.0.1:{PORT}/admin")
+    startup_log(f"Telefon QR adresi: {PAIR_URL}")
+    startup_log(f"Çalışma klasörü: {WORKSPACE}")
+    startup_log("Yalnızca güvendiğin özel Wi‑Fi ağını kullan; iş bitince bu pencereyi kapat.")
     threading.Timer(1.0, lambda: __import__("webbrowser").open(f"http://127.0.0.1:{PORT}/admin")).start()
     if os.name == "nt":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://127.0.0.1:{PORT}/jarvis")).start()
-    app.run(host=HOST, port=PORT, threaded=True, use_reloader=False)
+    try:
+        app.run(host=HOST, port=PORT, threaded=True, use_reloader=False)
+    except Exception:
+        error_details = traceback.format_exc()
+        startup_log("Yerel sunucu başlatılamadı:\n" + error_details)
+        if os.name == "nt":
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, "Jarvis PC sunucusu başlatılamadı. Jarvis_PC_startup.log dosyasını kontrol edin; 8765 portu dolu olabilir.", "Jarvis PC", 0x10)
+            except Exception:
+                pass
+        raise
