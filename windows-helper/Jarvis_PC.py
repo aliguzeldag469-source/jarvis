@@ -149,7 +149,7 @@ def admin_only() -> None:
 
 def token_from_request() -> str:
     body = request.get_json(silent=True) or {}
-    return request.args.get("token", "") or request.headers.get("X-Jarvis-Session", "") or str(body.get("token", ""))
+    return request.args.get("token", "") or request.args.get("session", "") or request.headers.get("X-Jarvis-Session", "") or str(body.get("token", ""))
 
 
 def session_ok() -> bool:
@@ -188,10 +188,10 @@ ADMIN_HTML = r'''<!doctype html><html lang="tr"><meta charset="utf-8"><meta name
 </style><body>
 <h1>JARVIS · Windows PC eşleştirme</h1>
 <div class="grid"><section class="card"><h2>Telefonu bağla</h2><img class="qr" src="{{QR}}" alt="Tek kullanımlık Jarvis eşleştirme QR kodu"><p class="small">Telefon ve PC aynı güvenilir Wi‑Fi ağında olsun. QR 15 dakika geçerli; herkese açık veya misafir Wi‑Fi’de kullanma.</p><p><a id="phoneLink" href="{{PHONE_URL}}">Bağlantı adresini aç</a></p><button class="btn" onclick="copyPhoneLink()">Bağlantı adresini kopyala</button><span id="copyStatus" class="small"></span></section>
-<section><div class="card warn"><strong>Güvenlik notu</strong><p>Bu yerel yardımcı ekranı aynı Wi‑Fi üzerinden HTTP kullanır; trafik şifrelenmez. Yalnızca güvendiğin ev ağında kullan, oturum bitince PC’de bu pencereyi kapat. İnternete/public ağa açma.</p><p>Telefon ekranı görebilir ve klavye/fare girdisi gönderebilir. Her yeni telefon isteğini PC’den ayrıca onaylaman gerekir. AI komutları kendiliğinden çalıştırılmaz.</p></div>
+<section><div class="card warn"><strong>Güvenlik notu</strong><p>Bu yerel yardımcı ekranı aynı Wi‑Fi üzerinden HTTP kullanır; trafik şifrelenmez. Yalnızca güvendiğin ev ağında kullan, oturum bitince PC’de bu pencereyi kapat. İnternete/public ağa açma.</p><p>Her telefon oturumunu PC’den onaylaman gerekir. Onaydan sonra Jarvis sohbeti açılır; sen PC’de bir işlem istediğinde AI ekran görüntüsünü inceleyip fare/klavye kullanabilir. Ekran görüntüsü seçtiğin AI sağlayıcısına gönderilir. PowerShell, kapatma ve yeniden başlatma gibi işlemler bu AI araçlarına açık değildir.</p></div>
 <div class="card"><h2>Oturum durumu</h2><div id="status">Kontrol ediliyor…</div><p id="actions"></p></div>
 <div class="card warn"><h2>PC onayı bekleyen PowerShell komutu</h2><div id="commandBox">Bekleyen komut yok.</div><p class="small">Tam komutu okuyup ne yaptığını anladığında onayla. Çalıştırma Windows hesabının yetkilerini kullanır.</p></div>
-<div class="card"><h2>Jarvis’i PC’de aç</h2><p>Bu bilgisayardaki aynı Jarvis sohbetini görmek ve telefondan kontrol etmek için önce Jarvis’i aşağıdaki düğmeyle aç, API sağlayıcısını PC tarayıcısında bağla; sonra QR’yi okut.</p><a class="btn" href="/jarvis" target="_blank" rel="noopener">PC’de Jarvis’i aç</a><p class="small">Jarvis.html içinde oluşturulan dosyalar <code>JarvisWorkspace</code> klasörüne kaydedilir. Bu helper klasöründeki sabit dosyaları değiştirmez.</p></div></section></div>
+<div class="card"><h2>Jarvis’i PC’de aç</h2><p>Telefondan eşleştirme isteği gönder. Burada “Bu telefona izin ver” düğmesine basınca telefon Jarvis sohbetini açar; API sağlayıcısını ilk kullanımda telefondaki sohbet içinde bağla.</p><a class="btn" href="/jarvis" target="_blank" rel="noopener">Bu PC’de Jarvis’i aç</a><p class="small">Jarvis.html içinde oluşturulan dosyalar <code>JarvisWorkspace</code> klasörüne kaydedilir. Bu helper klasöründeki sabit dosyaları değiştirmez.</p></div></section></div>
 <script>
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});return r.json()}
 async function copyPhoneLink(){const link=document.getElementById('phoneLink').href;const status=document.getElementById('copyStatus');try{await navigator.clipboard.writeText(link);status.textContent=' Kopyalandı; telefondaki Jarvis ayarlarına yapıştır.'}catch(e){status.textContent=' Bağlantıyı basılı tutup kopyala: '+link}}
@@ -220,7 +220,7 @@ const qs=new URLSearchParams(location.search);let pair=qs.get('pair')||'',reques
 const $=id=>document.getElementById(id);const status=$('status');
 async function post(path,data){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Jarvis-Session':token},body:JSON.stringify(data),cache:'no-store'});const d=await r.json().catch(()=>({error:'Yanıt okunamadı'}));if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d}
 async function get(path){const r=await fetch(path,{headers:{'X-Jarvis-Session':token},cache:'no-store'});const d=await r.json().catch(()=>({error:'Yanıt okunamadı'}));if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d}
-function showRemote(){ $('pairing').classList.add('hide');$('view').classList.remove('hide');$('controls').classList.remove('hide');history.replaceState({},'',location.pathname);status.textContent='PC’ye bağlı';get('/api/info?token='+encodeURIComponent(token)).then(d=>dims={w:d.width,h:d.height}).catch(()=>{});screenTimer=setInterval(()=>{$('view').src='/api/screen?token='+encodeURIComponent(token)+'&t='+Date.now()},750);$('view').src='/api/screen?token='+encodeURIComponent(token)+'&t='+Date.now()}
+function showRemote(){ clearInterval(pollTimer); clearInterval(screenTimer); status.textContent='PC’ye bağlandı · Jarvis açılıyor'; location.replace('/jarvis?session='+encodeURIComponent(token)); }
 async function pairStart(){if(token){try{await get('/api/info?token='+encodeURIComponent(token));showRemote();return}catch{sessionStorage.removeItem('jarvisPcSession');token=''}}if(!pair){status.textContent='QR gerekli';$('pairing').textContent='Bu sayfayı PC’deki tek kullanımlık QR koduyla aç.';return}try{const d=await post('/api/pair/request',{pair});requestId=d.id;status.textContent='PC onayı bekleniyor';$('pairing').textContent='PC ekranındaki yönetici penceresinde “Bu telefona izin ver” seçilmesini bekliyorum…';pollTimer=setInterval(pairPoll,1000)}catch(e){status.textContent='Eşleştirme başarısız';$('pairing').textContent=e.message}}
 async function pairPoll(){try{const d=await get('/api/pair/status?pair='+encodeURIComponent(pair)+'&id='+encodeURIComponent(requestId));if(d.status==='approved'){clearInterval(pollTimer);token=d.token;sessionStorage.setItem('jarvisPcSession',token);pair='';showRemote()}else if(d.status==='denied'){clearInterval(pollTimer);status.textContent='İstek reddedildi';$('pairing').textContent='PC’de istek reddedildi. Yeni QR için yardımcıyı yeniden başlat.'}}catch(e){clearInterval(pollTimer);status.textContent='Eşleştirme hatası';$('pairing').textContent=e.message}}
 async function typeText(){const input=$('text');if(!input.value)return;try{await post('/api/control',{action:'type',text:input.value});input.value=''}catch(e){status.textContent=e.message}}
@@ -313,7 +313,10 @@ def phone_page():
 
 @app.get("/jarvis")
 def jarvis_page():
-    admin_only()
+    if is_loopback_request():
+        admin_only()
+    else:
+        require_session()
     page = RESOURCE_DIR / "Jarvis.html"
     if not page.exists():
         abort(404, "Jarvis.html missing from the helper folder.")

@@ -182,7 +182,7 @@
           <button class="secondary" id="pcQrButton" type="button">PC’ye QR kod ile bağlan</button>
           <div class="pc-qr-panel hidden" id="pcQrPanel">
             <video id="pcQrVideo" playsinline muted aria-label="PC eşleştirme QR kodu kamerası"></video>
-            <p class="pc-qr-help" id="pcQrHelp">PC’de Jarvis yardımcı programını başlatıp ekrandaki QR kodu okut. Yalnızca kendi, aynı Wi‑Fi’deki bilgisayarının QR’sini kullan.</p>
+            <p class="pc-qr-help" id="pcQrHelp">Kendi PC’ndeki QR’yi okut. PC’de oturumu onayladıktan sonra bu Jarvis sohbeti açılır; AI, istediğin PC işlemlerini yapabilir.</p>
             <button class="secondary" id="pcQrPhotoButton" type="button">QR kodun fotoğrafını çek veya seç</button>
             <input class="hidden" id="pcQrPhotoInput" type="file" accept="image/*" capture="environment" aria-label="PC eşleştirme QR kodunun fotoğrafı">
             <label class="field-hint" for="pcQrUrl">Kamera çalışmazsa PC ekranındaki bağlantı adresini buraya yapıştır:</label>
@@ -190,7 +190,7 @@
             <button class="primary" id="pcQrOpen" type="button">PC’ye bağlan</button>
           </div>
         </div>
-        <div class="security-note"><strong>Güvenlik:</strong> Anahtar, kaydetmeyi seçersen tarayıcı depolamasında şifrelenmeden tutulur; bu cihazı kullanan biri okuyabilir. Anahtar doğrudan seçtiğin sağlayıcıya gider. Yalnızca kendi cihazında kullan. Bazı tarayıcılar yerel dosyadan API çağrısını CORS nedeniyle engelleyebilir.</div>
+        <div class="security-note"><strong>Güvenlik:</strong> Anahtar, kaydetmeyi seçersen tarayıcı depolamasında şifrelenmeden tutulur; bu cihazı kullanan biri okuyabilir. Anahtar doğrudan seçtiğin sağlayıcıya gider. PC ekran görüntüsü AI tarafından incelendiğinde seçtiğin sağlayıcıya gönderilir. Yalnızca kendi cihazında ve güvendiğin Wi‑Fi’de kullan.</div>
         <div class="setup-error" id="setupError" role="alert"></div>
         <div class="setup-actions">
           <button class="primary" id="connectButton" type="submit">Bağlan ve dene · 1 API isteği</button>
@@ -10346,6 +10346,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       const STORAGE_KEY = 'jarvis-local-api-settings-v1';
       const SPEECH_STORAGE_KEY = 'jarvis-speech-enabled-v1';
       const THINKING_STORAGE_KEY = 'jarvis-thinking-mode-v1';
+      const pcSessionKey = 'jarvis-pc-session-v1';
+      let pcSessionToken = '';
+      try {
+        const pageUrl = new URL(window.location.href);
+        pcSessionToken = pageUrl.searchParams.get('session') || sessionStorage.getItem(pcSessionKey) || '';
+        if (pageUrl.searchParams.has('session')) {
+          sessionStorage.setItem(pcSessionKey, pcSessionToken);
+          pageUrl.searchParams.delete('session');
+          window.history.replaceState({}, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
+        }
+      } catch {}
       let active = null;
       let history = [];
       let busy = false;
@@ -10354,6 +10365,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       let voiceAwaiting = false;
       let recognition = null;
       let lastUserPrompt = '';
+      if (pcSessionToken) document.querySelector('.local').textContent = 'PC BAĞLI';
       function readSpeechEnabled() {
         try { return localStorage.getItem(SPEECH_STORAGE_KEY) !== 'false'; }
         catch { return true; }
@@ -10663,7 +10675,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
 
       function makeSystemPrompt() {
-        return 'Sen Jarvis adlı yardımcı bir yapay zekâsın. Kullanıcıyla Türkçe konuş. Bilmediğin veya güncel olarak doğrulayamadığın bilgileri uydurma; emin değilsen bunu açıkça belirt. Kullanıcı tek dosyalı HTML, oyun veya web arayüzü isterse dış bağımlılık kullanmadan çalışan eksiksiz tek HTML üret. Birden fazla dosya istenirse her dosyayı şu biçimde ver: `### FILE: dosya-adi.ext` satırı, ardından uygun dil etiketli tek bir kod bloğu; dosyaları ayrı ayrı indirilebilir olacak şekilde ver. Oyun istenirse hemen oynanabilir, klavye/dokunmatik uyumlu bir mini oyun yap. Siteyi yayımladığını iddia etme. Bu tek HTML, Windows komutlarını çalıştıramaz veya PC’yi kontrol edemez; bunları yaptığını iddia et. Yanıt modu: ' + thinkingInstruction();
+        const pcInstructions = pcSessionToken
+          ? 'Kullanıcı bu oturumda kendi Windows PC’sine bağlandı. Kullanıcı PC’de bir işlem istediğinde pc_screen, pc_click, pc_type, pc_key, pc_scroll ve pc_open_app araçlarını gerektiği kadar kullan; ekrandaki görüntüyü önce pc_screen ile incele. Yalnızca kullanıcının açıkça istediği işlemleri yap; dosya silme, hesap/ödeme/güvenlik ayarlarını değiştirme gibi önemli işlemlerden önce sor. Bu araçlar yalnızca ekran/klavye/fare ve uygulama açmayı kapsar; PowerShell veya yönetici komutu çalıştırma yetkin yok. Ekran görüntüsü seçilen AI sağlayıcısına gider.'
+          : 'Bu oturumda PC bağlantısı yok. Bilgisayarı kontrol ettiğini söyleme; önce PC yardımcı programıyla eşleştirme gerektiğini açıkla.';
+        return 'Sen Jarvis adlı yardımcı bir yapay zekâsın. Kullanıcıyla Türkçe konuş. Bilmediğin veya güncel olarak doğrulayamadığın bilgileri uydurma; emin değilsen bunu açıkça belirt. Kullanıcı tek dosyalı HTML, oyun veya web arayüzü isterse dış bağımlılık kullanmadan çalışan eksiksiz tek HTML üret. Birden fazla dosya istenirse her dosyayı şu biçimde ver: `### FILE: dosya-adi.ext` satırı, ardından uygun dil etiketli tek bir kod bloğu; dosyaları ayrı ayrı indirilebilir olacak şekilde ver. Oyun istenirse hemen oynanabilir, klavye/dokunmatik uyumlu bir mini oyun yap. Siteyi yayımladığını iddia etme. ' + pcInstructions + ' Yanıt modu: ' + thinkingInstruction();
       }
 
       function setConnected(cfg, { persisted = false, initial = false } = {}) {
@@ -10682,9 +10697,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         } else {
           notice.innerHTML = '<strong>AI bağlantı testi başarılı.</strong><span>Tarayıcı kaydetmeye izin vermedi; tekrar sorması gerekebilir.</span>';
         }
+        if (pcSessionToken) document.querySelector('.local').textContent = 'PC BAĞLI';
         footnote.textContent = persisted
           ? 'API anahtarı bu cihazın tarayıcı deposunda şifrelenmeden saklanıyor · her mesaj kota/kredi kullanabilir'
           : 'API anahtarı yalnızca bu sekmede · her mesaj kota/kredi kullanabilir';
+        if (pcSessionToken) footnote.textContent += ' · PC ekran görüntüsü gerektiğinde AI sağlayıcısına gönderilir';
         if (!initial) message('Bağlandım. Yanıtlar seçtiğin AI sağlayıcısından gelir; API kullanımı hesabına yazılabilir.', 'jarvis');
         input.focus();
       }
@@ -10870,49 +10887,141 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         return headers;
       }
 
+      const pcTools = [
+        { type: 'function', function: { name: 'pc_screen', description: 'Bağlı Windows PC ekranının güncel görüntüsünü al; görüntü seçili AI sağlayıcısına gönderilir.', parameters: { type: 'object', properties: {}, additionalProperties: false } } },
+        { type: 'function', function: { name: 'pc_click', description: 'Windows PC ekranında verilen piksel koordinatına tıkla.', parameters: { type: 'object', properties: { x: { type: 'integer' }, y: { type: 'integer' } }, required: ['x', 'y'], additionalProperties: false } } },
+        { type: 'function', function: { name: 'pc_type', description: 'Etkin Windows uygulamasına metin yaz.', parameters: { type: 'object', properties: { text: { type: 'string', maxLength: 1200 } }, required: ['text'], additionalProperties: false } } },
+        { type: 'function', function: { name: 'pc_key', description: 'Windows PC’de izin verilen bir tuşa/kısayola bas.', parameters: { type: 'object', properties: { key: { type: 'string', enum: ['ENTER', 'TAB', 'ESC', 'BACKSPACE', 'CTRL+S', 'CTRL+C', 'CTRL+V', 'ALT+TAB', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'WIN'] } }, required: ['key'], additionalProperties: false } } },
+        { type: 'function', function: { name: 'pc_scroll', description: 'Windows PC ekranında kaydır.', parameters: { type: 'object', properties: { amount: { type: 'integer', minimum: -8, maximum: 8 } }, required: ['amount'], additionalProperties: false } } },
+        { type: 'function', function: { name: 'pc_open_app', description: 'Windows Başlat aramasından kullanıcının istediği uygulamayı aç.', parameters: { type: 'object', properties: { name: { type: 'string', maxLength: 100 } }, required: ['name'], additionalProperties: false } } }
+      ];
+
+      async function pcRequest(path, body) {
+        if (!pcSessionToken) throw new Error('Önce PC ile eşleştir.');
+        const response = await fetch(path, {
+          method: body ? 'POST' : 'GET',
+          headers: { 'X-Jarvis-Session': pcSessionToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || `PC yanıtı: HTTP ${response.status}`);
+        return data;
+      }
+
+      async function runPcTool(name, args) {
+        if (name === 'pc_screen') {
+          const response = await fetch('/api/screen?token=' + encodeURIComponent(pcSessionToken) + '&t=' + Date.now(), { headers: { 'X-Jarvis-Session': pcSessionToken }, cache: 'no-store' });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || `PC ekranı alınamadı: HTTP ${response.status}`);
+          }
+          const blob = await response.blob();
+          const image = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          return { text: 'PC ekran görüntüsü alındı. Görüntüyü inceleyip kullanıcının isteğine göre devam et.', image };
+        }
+        if (name === 'pc_click') return { text: JSON.stringify(await pcRequest('/api/control', { action: 'click', x: Number(args.x), y: Number(args.y) })) };
+        if (name === 'pc_type') return { text: JSON.stringify(await pcRequest('/api/control', { action: 'type', text: String(args.text || '').slice(0, 1200) })) };
+        if (name === 'pc_key') return { text: JSON.stringify(await pcRequest('/api/control', { action: 'key', key: String(args.key || '').toUpperCase() })) };
+        if (name === 'pc_scroll') return { text: JSON.stringify(await pcRequest('/api/control', { action: 'scroll', amount: Math.max(-8, Math.min(8, Number(args.amount) || 0)) })) };
+        if (name === 'pc_open_app') {
+          const appName = String(args.name || '').trim().slice(0, 100);
+          if (!appName) throw new Error('Uygulama adı boş.');
+          await pcRequest('/api/control', { action: 'key', key: 'WIN' });
+          await new Promise(resolve => setTimeout(resolve, 350));
+          await pcRequest('/api/control', { action: 'type', text: appName });
+          await new Promise(resolve => setTimeout(resolve, 250));
+          await pcRequest('/api/control', { action: 'key', key: 'ENTER' });
+          return { text: `Başlat aramasından “${appName}” açılması istendi.` };
+        }
+        throw new Error('Bilinmeyen PC aracı.');
+      }
+
       async function callAI(cfg, messages, timeoutMs = 45000) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
         const latestUserText = [...messages].reverse().find(item => item.role === 'user')?.content || '';
         const codeTask = /html|oyun|kod|dosya|script|uygulama|game|code|program/i.test(latestUserText);
         const tokenCaps = codeTask
           ? { fast: 2800, balanced: 5200, deep: 8000 }
           : { fast: 500, balanced: 1300, deep: 2800 };
+        const requestMessages = messages.map(item => ({ ...item }));
+        let toolCount = 0;
         try {
-          const response = await fetch(cfg.base + '/chat/completions', {
-            method: 'POST',
-            headers: headersFor(cfg),
-            body: JSON.stringify({ model: cfg.model, messages, max_tokens: tokenCaps[thinkingMode] || tokenCaps.balanced }),
-            signal: controller.signal
-          });
-          const raw = await response.text();
-          let data;
-          try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) } }; }
-          if (!response.ok) {
-            const detail = String(data?.error?.message || data?.message || `HTTP ${response.status}`).slice(0, 240);
-            if (response.status === 401) throw new Error('API anahtarı geçersiz, etkinleşmemiş veya bu sağlayıcıya uygun olmayabilir. ' + detail);
-            if (response.status === 403) throw new Error('Erişim reddedildi (403). Anahtarın doğru sağlayıcı/projeye ait olduğunu, Gemini API erişiminin ve anahtar izinlerinin açık olduğunu kontrol et. ' + detail);
-            if (response.status === 429) throw new Error('Sağlayıcı kotası dolu ya da istek sınırına ulaşıldı. ' + detail);
-            if (response.status === 404) {
-              const hint = cfg.id === 'abacus'
-                ? 'Abacus.AI için RouteLLM uç noktası/model bulunamadı. Abacus sağlayıcısını ve route-llm modelini kontrol et.'
-                : /^AQ\./i.test(cfg.key)
-                  ? 'AQ. biçimi Google Gemini yetkilendirme anahtarı olabilir. Sağlayıcı olarak Google Gemini’yi seç; model gemini-helium ve Google Gemini uç noktası kullanılmalı.'
-                  : 'Seçili sağlayıcıyı ve model adını kontrol et; bu 404 çoğunlukla yanlış uç nokta veya model demektir.';
-              throw new Error('HTTP 404: ' + hint + ' ' + detail);
+          for (let round = 0; round < 8; round++) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            let response;
+            try {
+              response = await fetch(cfg.base + '/chat/completions', {
+                method: 'POST',
+                headers: headersFor(cfg),
+                body: JSON.stringify({
+                  model: cfg.model,
+                  messages: requestMessages,
+                  max_tokens: tokenCaps[thinkingMode] || tokenCaps.balanced,
+                  ...(pcSessionToken ? { tools: pcTools, tool_choice: 'auto' } : {})
+                }),
+                signal: controller.signal
+              });
+            } catch (err) {
+              if (err?.name === 'AbortError') throw new Error('İstek zaman aşımına uğradı. Biraz sonra yeniden dene.');
+              if (err instanceof TypeError) throw new Error('Bağlantı kurulamadı. İnterneti kontrol et. Dosyayı file:// olarak açtıysan tarayıcı CORS engeli olabilir; QR eşleştirmesi sonrası açılan Jarvis sayfasını kullan.');
+              throw err;
+            } finally {
+              clearTimeout(timer);
             }
-            throw new Error(`Sağlayıcı HTTP ${response.status}: ${detail}`);
+            const raw = await response.text();
+            let data;
+            try { data = JSON.parse(raw); } catch { data = { error: { message: raw.slice(0, 500) } }; }
+            if (!response.ok) {
+              const detail = String(data?.error?.message || data?.message || `HTTP ${response.status}`).slice(0, 240);
+              if (response.status === 401) throw new Error('API anahtarı geçersiz, etkinleşmemiş veya bu sağlayıcıya uygun olmayabilir. ' + detail);
+              if (response.status === 403) throw new Error('Erişim reddedildi (403). Anahtarın doğru sağlayıcı/projeye ait olduğunu, Gemini API erişiminin ve anahtar izinlerinin açık olduğunu kontrol et. ' + detail);
+              if (response.status === 429) throw new Error('Sağlayıcı kotası dolu ya da istek sınırına ulaşıldı. ' + detail);
+              if (response.status === 404) {
+                const hint = cfg.id === 'abacus'
+                  ? 'Abacus.AI için RouteLLM uç noktası/model bulunamadı. Abacus sağlayıcısını ve route-llm modelini kontrol et.'
+                  : /^AQ\./i.test(cfg.key)
+                    ? 'AQ. biçimi Google Gemini yetkilendirme anahtarı olabilir. Sağlayıcı olarak Google Gemini’yi seç; model gemini-helium ve Google Gemini uç noktası kullanılmalı.'
+                    : 'Seçili sağlayıcıyı ve model adını kontrol et; bu 404 çoğunlukla yanlış uç nokta veya model demektir.';
+                throw new Error('HTTP 404: ' + hint + ' ' + detail);
+              }
+              if (pcSessionToken && /tool|function/i.test(detail)) throw new Error('Bu model PC araçlarını desteklemiyor olabilir. PC kontrolü için araç çağırma destekli bir model seç. ' + detail);
+              throw new Error(`Sağlayıcı HTTP ${response.status}: ${detail}`);
+            }
+            const assistant = data?.choices?.[0]?.message;
+            const calls = assistant?.tool_calls || [];
+            if (calls.length) {
+              if (!pcSessionToken) throw new Error('PC oturumu bulunamadı; yeniden eşleştir.');
+              requestMessages.push(assistant);
+              for (const call of calls) {
+                if (++toolCount > 8) throw new Error('Bu istekteki PC işlem sınırına ulaşıldı. İstersen devam etmemi iste.');
+                const name = call?.function?.name || '';
+                let args = {};
+                try { args = JSON.parse(call.function?.arguments || '{}'); } catch { throw new Error('AI geçersiz PC aracı parametresi gönderdi.'); }
+                let result;
+                try { result = await runPcTool(name, args); }
+                catch (err) { result = { text: 'Araç başarısız: ' + (err?.message || 'bilinmeyen hata') }; }
+                requestMessages.push({ role: 'tool', tool_call_id: call.id, content: result.text || 'Tamamlandı.' });
+                if (result.image) requestMessages.push({ role: 'user', content: [
+                  { type: 'text', text: 'Bu, bağlı Windows PC’nin güncel ekran görüntüsüdür. Görüntüyü incele ve kullanıcının isteğine göre güvenli şekilde devam et.' },
+                  { type: 'image_url', image_url: { url: result.image } }
+                ] });
+              }
+              continue;
+            }
+            const content = assistant?.content;
+            const answer = Array.isArray(content) ? content.map(x => x?.text || '').join('') : String(content || '');
+            if (!answer.trim()) throw new Error('Sağlayıcı boş yanıt verdi. Model adını kontrol et.');
+            return answer.trim();
           }
-          const content = data?.choices?.[0]?.message?.content;
-          const answer = Array.isArray(content) ? content.map(x => x?.text || '').join('') : String(content || '');
-          if (!answer.trim()) throw new Error('Sağlayıcı boş yanıt verdi. Model adını kontrol et.');
-          return answer.trim();
+          throw new Error('AI PC işlemi için çok fazla adım istedi; bu isteği daha küçük parçalara böl.');
         } catch (err) {
-          if (err?.name === 'AbortError') throw new Error('İstek zaman aşımına uğradı. Biraz sonra yeniden dene.');
-          if (err instanceof TypeError) throw new Error('Bağlantı kurulamadı. İnterneti kontrol et. Dosyayı file:// olarak açtıysan tarayıcı CORS engeli olabilir; tek HTML bunu aşamaz.');
           throw err;
-        } finally {
-          clearTimeout(timer);
         }
       }
 
