@@ -5,6 +5,7 @@ import importlib.util
 import io
 import ipaddress
 import json
+import logging
 import os
 import secrets
 import socket
@@ -66,6 +67,8 @@ except Exception:
         except Exception:
             pass
     raise
+
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
 try:
     import pyautogui
